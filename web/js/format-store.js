@@ -202,3 +202,18 @@ export function createFormatStore() {
     },
   };
 }
+
+export function groupSavedPlaces(places) {
+  const groups = new Map();
+  for (const place of places) {
+    if (!/^\d+$/.test(String(place.osm_id))) continue;
+    const location = [place.city, place.country_code].filter(Boolean).join(', ') || 'Unknown location';
+    const type = place.poi_type;
+    const category = ['hotel', 'guest_house', 'hostel', 'resort', 'motel', 'apartment', 'bed_and_breakfast'].includes(type)
+      ? 'Stay' : ['restaurant', 'cafe', 'bar', 'pub', 'fast_food', 'food_court'].includes(type) ? 'Eat' : 'See';
+    const key = location + ' · ' + category;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(place);
+  }
+  return [...groups].sort(([a], [b]) => a.localeCompare(b));
+}
