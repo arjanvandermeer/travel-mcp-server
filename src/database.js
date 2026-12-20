@@ -1390,7 +1390,7 @@ export class TravelDatabase {
     }
     // Case 2: Location only (city or coordinates)
     else if (!hasName && (hasCity || hasCoords)) {
-      const extraFilters = { cuisine, amenities, dietary, brand, chain, intent, occasion, priceLevel: normalizedPriceLevel };
+      const extraFilters = { cuisine, amenities, dietary, brand, chain, intent, occasion, priceLevel: normalizedPriceLevel, bounds: params.bounds };
       if (hasCity) {
         const city = await this.getCityByName(cityName, countryCode, state);
         if (!city) {
@@ -1648,6 +1648,10 @@ export class TravelDatabase {
     `;
 
     const params = [latitude, longitude, safeRadiusKm];
+    if (extraFilters?.bounds) {
+      query += ' AND ST_Intersects(p.location::geometry, ST_MakeEnvelope($4, $5, $6, $7, 4326))';
+      params.push(...extraFilters.bounds);
+    }
 
     if (typeFilter) {
       query += ` AND p.poi_type = ANY($${params.length + 1})`;
@@ -1677,7 +1681,7 @@ export class TravelDatabase {
     // For hours filtering, over-fetch and post-filter (offset not applied since post-filtering changes counts)
     const fetchLimit = (shouldFilterByHours || shouldFilterByPrice || shouldFilterByOccasion) ? limit * 3 : limit;
     const fetchOffset = (shouldFilterByHours || shouldFilterByPrice || shouldFilterByOccasion) ? 0 : safeOffset;
-    query += ` ORDER BY distance_km ASC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
+    query += ` ORDER BY distance_km ASC, p.osm_id ASC LIMIT $${params.length + 1} OFFSET $${params.length + 2}`;
     params.push(fetchLimit, fetchOffset);
 
     const result = await this.pool.query(query, params);

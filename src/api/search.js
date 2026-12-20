@@ -7,6 +7,19 @@ import { sendJson } from '../api-router.js';
 import { CITY_SEARCH_RADIUS_MAX_KM, SEARCH_RADIUS_MAX_KM } from '../config.js';
 import { parseStrictInteger, validateCoordinates, validateLimit, validateRadiusKm } from '../validation.js';
 
+// Keep the viewport inside the existing capped radius. 112 km/degree
+// bounds each axis, including near the poles. Split wrapped maps at ±180.
+export function parseViewport(raw) {
+  if (typeof raw !== 'string') return null;
+  const parts = raw.split(',').map(value => value.trim());
+  if (parts.length !== 4 || !parts.every(value => /^-?\d+(?:\.\d+)?$/.test(value))) return null;
+  const [west, south, east, north] = parts.map(Number);
+  if (west < -180 || east > 180 || south < -90 || north > 90 || west >= east || south >= north) return null;
+  const radius = Math.ceil(56 * Math.hypot(east - west, north - south));
+  if (radius > SEARCH_RADIUS_MAX_KM) return null;
+  return { latitude: (south + north) / 2, longitude: (west + east) / 2, radius, bounds: [west, south, east, north] };
+}
+
 function parseNonNegativeInt(value, defaultValue, maxValue) {
   const parsed = parseStrictInteger(value);
   if (parsed === null || parsed < 0) return defaultValue;
@@ -94,6 +107,15 @@ export function registerSearchRoutes(router) {
       longitude = coords.lon;
     }
 
+    const viewport = parseViewport(query.bbox);
+    if (query.bbox !== undefined) {
+      if (!viewport || name || cityName || latitude !== null || query.radius_km !== undefined || openNow) {
+        return sendJson(res, 400, { error: 'Use a smaller west,south,east,north bbox without other location, name or opening filters' });
+      }
+      latitude = viewport.latitude;
+      longitude = viewport.longitude;
+    }
+
     // Need at least a name, city, or coordinates
     if (!name && !cityName && latitude === null) {
       return sendJson(res, 400, { error: 'Provide q (name), city_name, or coordinates' });
@@ -110,7 +132,8 @@ export function registerSearchRoutes(router) {
       cuisine,
       dietary,
       name,
-      radius: radiusKm,
+      radius: viewport?.radius ?? radiusKm,
+      ...(viewport && { bounds: viewport.bounds }),
       openNow,
       limit,
       offset,

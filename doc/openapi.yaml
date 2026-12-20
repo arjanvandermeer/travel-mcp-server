@@ -209,6 +209,12 @@ paths:
             type: number
             default: 10
             maximum: 50
+        - name: bbox
+          in: query
+          description: Local viewport west,south,east,north in decimal degrees. Half diagonal at 112 km per degree must fit 50 km. Split at the antimeridian. Omit q, city_name, coordinates, radius_km and open_now. Use limit and offset for pages.
+          schema:
+            type: string
+          example: "4.85,52.33,4.95,52.42"
         - name: poi_type
           in: query
           schema:
