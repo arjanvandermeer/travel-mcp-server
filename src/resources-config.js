@@ -35,7 +35,7 @@ export function getResourcesConfig(widgetDomain) {
         _meta: buildWidgetMeta([]),
       },
       {
-        uriTemplate: 'ui://poi/{osm_id}',
+        uriTemplate: 'ui://' + new URL(widgetDomain).host + '/poi/{osm_id}',
         name: 'POI Detail Page (by ID)',
         description: 'POI detail page accessed by OSM ID - used when clicking search results.',
         mimeType: MCP_APP_HTML_MIME_TYPE,

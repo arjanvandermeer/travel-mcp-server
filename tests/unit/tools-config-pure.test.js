@@ -192,7 +192,7 @@ describe('getResourcesConfig', () => {
     it('should include poi by ID template', () => {
       const config = getResourcesConfig(domain);
       const poiById = config.resourceTemplates.find(
-        r => r.uriTemplate === 'ui://poi/{osm_id}',
+        r => r.uriTemplate === 'ui://mcp.example.com/poi/{osm_id}',
       );
 
       assert.ok(poiById);

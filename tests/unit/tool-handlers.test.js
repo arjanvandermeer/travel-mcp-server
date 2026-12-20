@@ -11,7 +11,7 @@ import {
   getToolsConfig,
   handleReadResource,
 } from '../../src/tools-config.js';
-import { MCP_APP_HTML_MIME_TYPE } from '../../src/resources-config.js';
+import { MCP_APP_HTML_MIME_TYPE, getResourcesConfig } from '../../src/resources-config.js';
 import { render } from '../../src/templates/index.js';
 
 // Simple DB mock
@@ -1100,6 +1100,22 @@ describe('executeToolHandler: unknown', () => {
 // =============================================================================
 
 describe('handleReadResource', () => {
+  it('reads the exact POI URI advertised on a custom host and port', async () => {
+    const base = 'https://travel.example.org:8443/api';
+    const template = getResourcesConfig(base).resourceTemplates.find(t => t.uriTemplate.includes('{osm_id}'));
+    const uri = template.uriTemplate.replace('{osm_id}', '247');
+    assert.strictEqual(uri, 'ui://travel.example.org:8443/poi/247');
+    let requested;
+    const db = createMockDb({
+      getServerBaseUrl: async () => base,
+      getPOIDetails: async id => { requested = id; return null; },
+    });
+    const result = await handleReadResource(uri, db, render);
+    assert.strictEqual(requested, 247);
+    assert.strictEqual(result.contents[0].uri, uri);
+    assert.match(result.contents[0].text, /POI Not Found/);
+  });
+
   it('should handle ui://widget/poi-details.html', async () => {
     const db = createMockDb({ getServerBaseUrl: async () => 'https://mcp.example.com' });
     const result = await handleReadResource('ui://widget/poi-details.html', db, render);
