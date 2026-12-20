@@ -64,6 +64,6 @@ describe('public web contract', () => {
     assert.match(homeClient, /\{ name: 'London'/);
     assert.match(homeClient, /\{ name: 'Manchester'/);
     assert.match(homeClient, /startFallbackCitySearch/);
-    assert.match(homeClient, /Showing restaurants in \$\{city\.name\}/);
+    assert.match(homeClient, /'Showing ' \+ state.category \+ ' in ' \+ city.name/);
   });
 });

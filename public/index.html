@@ -11,11 +11,28 @@
     <main class="page-shell">
       <header class="masthead">
         <p class="eyebrow">Travel</p>
+        <div class="categories" role="tablist" aria-label="Nearby category">
+          <button type="button" role="tab" id="restaurants" aria-controls="results" aria-selected="true">Restaurants</button>
+          <button type="button" role="tab" id="hotels" aria-controls="results" aria-selected="false" tabindex="-1">Hotels</button>
+          <button type="button" role="tab" id="places" aria-controls="results" aria-selected="false" tabindex="-1">Places</button>
+        </div>
         <h1>Nearby restaurants</h1>
         <p id="location-status" class="location-status" aria-live="polite">Finding your location...</p>
       </header>
 
-      <section aria-labelledby="restaurants-heading">
+      <section id="results" role="tabpanel" aria-labelledby="restaurants" tabindex="0">
+        <form id="filters" role="search" aria-label="Filter restaurants">
+          <input type="search" name="q" aria-label="Restaurant name" placeholder="Restaurant name">
+          <select name="cuisine" aria-label="Cuisine">
+            <option value="">All cuisines</option>
+            <option value="italian">Italian</option>
+            <option value="thai">Thai</option>
+            <option value="japanese">Japanese</option>
+            <option value="indian">Indian</option>
+            <option value="chinese">Chinese</option>
+          </select>
+          <button type="submit">Search</button>
+        </form>
         <div class="section-heading">
           <h2 id="restaurants-heading">Restaurants near you</h2>
           <button id="retry-location" class="icon-button" type="button" aria-label="Use my location again" title="Use my location again" hidden>
@@ -24,6 +41,7 @@
         </div>
         <div id="restaurant-list" class="restaurant-list" aria-live="polite"></div>
         <div id="load-status" class="load-status" aria-live="polite"></div>
+        <button id="retry-search" class="icon-button" type="button" hidden>Try again</button>
         <div id="scroll-sentinel" aria-hidden="true"></div>
       </section>
     </main>

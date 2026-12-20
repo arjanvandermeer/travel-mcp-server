@@ -216,3 +216,42 @@ h2 {
   .restaurant-photo,
   .restaurant-photo-fallback { width: 88px; height: 88px; }
 }
+
+.categories {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 360px;
+  padding: 4px;
+  background: #e5eeeb;
+  border-radius: 12px;
+  margin: 16px 0 24px;
+}
+.categories button, #filters button, #filters input, #filters select {
+  min-height: 44px;
+  border-radius: 8px;
+  font: inherit;
+  color: #102e2f;
+}
+.categories button {
+  background: transparent;
+  border: 0;
+  padding: 0 2px;
+  font-size: clamp(12px, 3.6vw, 14px);
+  font-weight: 600;
+}
+.categories [aria-selected="true"], #filters button {
+  background: #102e2f;
+  color: white;
+}
+.categories button:focus-visible { outline: 3px solid #28766d; outline-offset: 2px; }
+#filters:not([hidden]) { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+#filters > * { border: 1px solid #9eafa9; padding: 8px; }
+#filters input { flex: 1 1 200px; min-width: 0; }
+#filters select { flex: 1 1 126px; }
+#filters button { padding-inline: 18px; }
+#retry-search { width: auto; padding-inline: 12px; }
+.icon-button[hidden] { display: none; }
+@media (max-width: 520px) {
+  #filters button { flex: 1 1 100%; }
+}

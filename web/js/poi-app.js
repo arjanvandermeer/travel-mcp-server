@@ -6,6 +6,15 @@ const [{ apiDelete, apiGet, apiPost }, { createFormatStore, safeHttpUrl }] = awa
   import(`./format-store.js${moduleQuery}`),
 ]);
 
+const categoryKey = 'travel.category.' + location.pathname;
+const params = new URLSearchParams(location.search);
+const category = params.get('category') || (params.has('code') ? parseStoredJson(categoryKey) : null);
+const originCategory = ['places', 'hotels'].includes(category) ? category : 'restaurants';
+const backUrl = '/?category=' + originCategory;
+for (const link of document.querySelectorAll('.nav-link.active, .back-button')) {
+  link.href = backUrl;
+  link.textContent = (link.classList.contains('back-button') ? 'Back to nearby ' : 'Nearby ') + originCategory;
+}
 const format = createFormatStore();
 const root = document.getElementById('poi-content');
 const enrichmentPollIntervalMs = 5000;
@@ -117,7 +126,7 @@ async function completeLoginFromCallback() {
   });
   if (!response.ok) throw new Error('Google sign-in token exchange failed. Please try again.');
   saveTokens(await response.json());
-  window.history.replaceState({}, '', `${url.pathname}${url.hash}`);
+  window.history.replaceState({}, '', `${url.pathname}?category=${originCategory}${url.hash}`);
   return true;
 }
 
@@ -125,6 +134,7 @@ async function startLogin() {
   auth.message = '';
   try {
     if (!auth.issuer) await loadAuthConfig();
+    storeJson(categoryKey, originCategory);
     const redirectUri = callbackUrl();
     const cachedClient = parseStoredJson(authClientKey);
     let clientId = cachedClient?.issuer === auth.issuer && cachedClient.redirectUri === redirectUri
@@ -441,7 +451,7 @@ function renderError(message) {
   replaceContent(element('div', { className: 'empty-panel wide' }, [
     element('h1', { text: 'Place unavailable' }),
     element('p', { text: message }),
-    element('a', { className: 'secondary-button compact', href: '/', text: 'Return to nearby restaurants' }),
+    element('a', { className: 'secondary-button compact', href: backUrl, text: 'Return to nearby ' + originCategory }),
   ]));
 }
 
