@@ -1,7 +1,7 @@
 // Carry the entry module's build version into its dependencies as well.
 const buildVersion = new URL(import.meta.url).searchParams.get('v');
 const moduleQuery = buildVersion ? `?v=${encodeURIComponent(buildVersion)}` : '';
-const [{ apiDelete, apiGet, apiPost }, { createFormatStore, safeHttpUrl }] = await Promise.all([
+const [{ apiDelete, apiGet, apiPost }, { createFormatStore, safeHttpUrl, groupSavedPlaces }] = await Promise.all([
   import(`./api.js${moduleQuery}`),
   import(`./format-store.js${moduleQuery}`),
 ]);
@@ -176,6 +176,7 @@ async function startLogin() {
 }
 
 function signOut() {
+  root.replaceChildren();
   clearTokens();
   auth.message = '';
   renderAuthControls();
@@ -193,7 +194,7 @@ function renderAuthControls() {
   }
   const button = element('button', {
     className: 'account-button google-sign-in', type: 'button', onClick: startLogin,
-  }, [element('span', { className: 'google-mark', text: 'G', 'aria-hidden': 'true' }), element('span', { text: 'Continue with Google' })]);
+  }, [element('span', { className: 'google-mark', text: 'G', 'aria-hidden': 'true' }), element('span', { text: 'Log in with Google' })]);
   authControls.replaceChildren(button);
   if (auth.message) authControls.append(element('span', { className: 'auth-message', role: 'status', text: auth.message }));
 }
@@ -336,6 +337,36 @@ function renderDataModal(poi) {
   return backdrop;
 }
 
+function savedPlaces() {
+  const list = element('div', { role: 'status' });
+  const details = element('details', {}, [element('summary', { text: 'My saved places' }), list]);
+  details.addEventListener('toggle', async () => {
+    if (!details.open || !auth.accessToken) return;
+    const token = auth.accessToken;
+    list.textContent = 'Loading saved places…';
+    try {
+      const { favorites } = await apiGet('/api/v1/favorites', {}, { token });
+      if (token !== auth.accessToken || !details.isConnected) return;
+      list.textContent = favorites.length ? 'Recently saved' : 'No saved places yet.';
+      for (const [label, places] of groupSavedPlaces(favorites)) {
+        list.append(element('h3', { text: label }));
+        for (const place of places) {
+          const date = place.favorite_since && new Date(place.favorite_since);
+          const item = element('p', {}, [
+            element('a', { href: '/poi/' + place.osm_id, text: place.name || place.osm_name || 'Place' }),
+            date && Number.isFinite(date.getTime()) && element('span', { text: ' · Saved ' + date.toLocaleDateString() }),
+          ]);
+          if (place.favorite_notes) item.append(element('div', { text: place.favorite_notes }));
+          list.append(item);
+        }
+      }
+    } catch {
+      list.textContent = 'Could not load saved places. Close and reopen to retry.';
+    }
+  });
+  return details;
+}
+
 async function toggleFavorite(poi, button) {
   if (!auth.accessToken) {
     await startLogin();
@@ -349,7 +380,9 @@ async function toggleFavorite(poi, button) {
       button.textContent = 'Save';
       button.setAttribute('aria-pressed', 'false');
     } else {
-      await apiPost('/api/v1/favorites', { osm_id: poi.osm_id }, { token: auth.accessToken });
+      const note = window.prompt('Add an optional note before saving this place', '');
+      if (note === null) return;
+      await apiPost('/api/v1/favorites', { osm_id: poi.osm_id, notes: note.trim() || null }, { token: auth.accessToken });
       poi.is_favorite = true;
       button.textContent = 'Saved';
       button.setAttribute('aria-pressed', 'true');
@@ -441,6 +474,9 @@ function renderPoi(poi, polling) {
   const photos = renderPhotos(poi);
   if (photos) article.append(photos);
   article.append(element('div', { className: 'dossier-grid dossier-grid-single' }, element('section', { className: 'dossier-main' }, copy)));
+  copy.append(auth.accessToken ? savedPlaces() : element('button', {
+    className: 'secondary-button', type: 'button', text: 'Log in to save places and notes', onClick: startLogin,
+  }));
   article.append(element('div', { className: 'dossier-data-footer' }, element('button', {
     className: 'secondary-button compact', type: 'button', text: 'Data', onClick: () => article.append(renderDataModal(poi)),
   })));
@@ -471,6 +507,7 @@ async function loadPoi(osmId) {
     renderError('This place URL is invalid.');
     return;
   }
+  const initialToken = auth.accessToken;
   let poi;
   try {
     poi = await apiGet(`/api/v1/poi/${encodeURIComponent(osmId)}`, {}, { token: auth.accessToken });
@@ -480,12 +517,14 @@ async function loadPoi(osmId) {
     return;
   }
 
+  if (initialToken !== auth.accessToken) return;
   const startedAt = Date.now();
   if (!renderSafely(poi, poi?._enrichment?.status === 'pending')) return;
   while (poi?._enrichment?.status === 'pending' && Date.now() - startedAt <= enrichmentPollMaxMs) {
     await new Promise(resolve => window.setTimeout(resolve, enrichmentPollIntervalMs));
     try {
       poi = await apiGet(`/api/v1/poi/${encodeURIComponent(osmId)}`, {}, { token: auth.accessToken });
+      if (initialToken !== auth.accessToken) return;
       if (!renderSafely(poi, poi?._enrichment?.status === 'pending')) return;
     } catch (error) {
       console.warn('[Travel] POI enrichment poll failed:', error);
